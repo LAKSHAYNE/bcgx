@@ -1,0 +1,5 @@
+[project]
+name = "bcgx-services"
+version = "1.0.0"
+requires-python = ">=3.10"
+description = "BCGX backend services (auth, users, permissions, products, pricing) exposed via Graftcode"
