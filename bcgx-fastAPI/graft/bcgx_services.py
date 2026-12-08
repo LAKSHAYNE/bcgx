@@ -4,22 +4,63 @@ Graftcode Gateway runs it with `gg --modules ./graft/`. Each class just delegate
 app/services, the same code FastAPI uses, so REST and Graft never diverge.
 
 Classes are defined here instead of re-exported so the Gateway's analyser sees
-them as declared in this module. Keep arguments and return types to primitives
-and the plain dataclasses in app/services/dto.py.
+them as declared in this module. That includes the returned data classes: if they
+were returned as app.services.dto types, the generated client would import them from
+a separate "@graft/pypi-app" package, which the Gateway doesn't publish.
+Keep arguments and return types to primitives and these data classes.
 """
 import os
 import sys
+from dataclasses import asdict, dataclass
 from typing import List, Optional
 
 # Make the FastAPI `app` package importable when the Gateway loads this file.
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from app.services.auth_service import AuthService as _Auth  # noqa: E402
-from app.services.dto import PermissionData, ProductData, UserData  # noqa: E402
 from app.services.permission_service import PermissionService as _Perm  # noqa: E402
 from app.services.pricing import PricingEngine as _Pricing  # noqa: E402
 from app.services.product_service import ProductService as _Product  # noqa: E402
 from app.services.user_service import UserService as _User  # noqa: E402
+
+
+# Standalone copies of app/services/dto.py. Don't subclass them: the generator then
+# emits `class X extends X` in JS. _as() fails loudly if the fields drift apart.
+@dataclass
+class ProductData:
+    product_id: int
+    name: str
+    description: Optional[str]
+    cost_price: float
+    selling_price: float
+    category: Optional[str]
+    stock_available: int
+    units_sold: int
+    customer_rating: Optional[float]
+    demand_forecast: Optional[float]
+    optimized_price: Optional[float]
+
+
+@dataclass
+class UserData:
+    id: int
+    name: str
+    email: str
+    created_at: Optional[str]
+    updated_at: Optional[str]
+
+
+@dataclass
+class PermissionData:
+    id: int
+    user_id: int
+    permission_name: str
+    created_at: Optional[str]
+
+
+def _as(cls, obj):
+    """Re-wrap a service-layer DTO as this module's data class."""
+    return cls(**asdict(obj))
 
 
 class AuthService:
@@ -35,24 +76,24 @@ class AuthService:
 class UserService:
     @staticmethod
     def create_user(name: str, email: str, password: str) -> UserData:
-        return _User.create_user(name, email, password)
+        return _as(UserData, _User.create_user(name, email, password))
 
 
 class PermissionService:
     @staticmethod
     def add_permission(token: str, user_id: int, permission_name: str) -> PermissionData:
         """Caller's token must belong to a user with ADMIN."""
-        return _Perm.add_permission(token, user_id, permission_name)
+        return _as(PermissionData, _Perm.add_permission(token, user_id, permission_name))
 
 
 class ProductService:
     @staticmethod
     def list_products(token: str) -> List[ProductData]:
-        return _Product.list_products(token)
+        return [_as(ProductData, p) for p in _Product.list_products(token)]
 
     @staticmethod
     def get_product(token: str, product_id: int) -> ProductData:
-        return _Product.get_product(token, product_id)
+        return _as(ProductData, _Product.get_product(token, product_id))
 
     @staticmethod
     def create_product(
@@ -68,10 +109,10 @@ class ProductService:
         demand_forecast: Optional[float] = None,
         optimized_price: Optional[float] = None,
     ) -> ProductData:
-        return _Product.create_product(
+        return _as(ProductData, _Product.create_product(
             token, name, cost_price, selling_price, description, category,
             stock_available, units_sold, customer_rating, demand_forecast, optimized_price,
-        )
+        ))
 
     @staticmethod
     def update_product(
@@ -88,10 +129,10 @@ class ProductService:
         demand_forecast: Optional[float] = None,
         optimized_price: Optional[float] = None,
     ) -> ProductData:
-        return _Product.update_product(
+        return _as(ProductData, _Product.update_product(
             token, product_id, name, cost_price, selling_price, description, category,
             stock_available, units_sold, customer_rating, demand_forecast, optimized_price,
-        )
+        ))
 
     @staticmethod
     def delete_product(token: str, product_id: int) -> bool:
@@ -99,7 +140,7 @@ class ProductService:
 
     @staticmethod
     def demand_forecast(token: str, product_names: List[str]) -> List[ProductData]:
-        return _Product.demand_forecast(token, product_names)
+        return [_as(ProductData, p) for p in _Product.demand_forecast(token, product_names)]
 
 
 class PricingEngine:

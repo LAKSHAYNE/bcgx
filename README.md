@@ -199,7 +199,10 @@ JS callers use camelCase (`demandForecast`), Python callers use snake_case, .NET
 
 ## Running it
 
-**1. Backend services behind the Gateway.** From `bcgx-fastAPI/`, with a `.env` containing
+**Quickest:** run `docker compose up -d --build` from the repo root. It starts Postgres and the
+Gateway on port 8080. Then follow the smoke test below.
+
+**1. Backend services behind the Gateway (manual).** From `bcgx-fastAPI/`, with a `.env` containing
 `DATABASE_URL` and `JWT_SECRET_KEY`. If Postgres runs on your machine, use `host.docker.internal`
 in the URL.
 
@@ -231,13 +234,71 @@ npm install && npm run dev
 
 ---
 
+## Reproducible smoke test: catalogue lookup over a running Gateway
+
+This proves the full path from the React UI to Postgres over Graftcode (Gateway 1.5.2):
+sign in, open the catalogue, and `ProductService.listProducts()` returns a known
+seeded product through the Gateway. FastAPI isn't running during the test.
+
+```bash
+# 1. Postgres + Gateway (Vision on http://localhost:8080/GV, WebSocket ws://localhost:8080/ws)
+docker compose up -d --build
+docker compose exec gateway python -m app.scripts.seed_demo     # local test account + known products
+
+# 2. Client + generated Graft (the registry id changes on every Gateway restart; copy it from the logs)
+cd bcgx-client
+npm ci
+npm install --no-save --registry "$(docker compose logs gateway | grep -aoE 'https://grft.dev/[0-9a-f-]+__free' | tail -1)" @graft/pypi-bcgx-services@1.0.0
+printf 'VITE_GRAFT_HOST=ws://localhost:8080/ws\nGRAFT_PACKAGE=@graft/pypi-bcgx-services\n' > .env.local
+
+# 3. Run the test (uses local Google Chrome; PW_CHANNEL=chromium to use Playwright's build)
+npm run test:e2e                         # assertions only
+RECORD=1 npx playwright test             # same run, with on-screen captions + video in e2e/.results/
+```
+
+The test ([`bcgx-client/e2e/graftcode-catalogue.spec.js`](bcgx-client/e2e/graftcode-catalogue.spec.js)) asserts that:
+
+- the Gateway's `/status` endpoint is OK;
+- login goes through `AuthService.login` over the Gateway WebSocket;
+- the catalogue shows **"Graftcode Demo Widget" at $49.99**;
+- `list_products` was sent over `ws://localhost:8080/ws`;
+- **no REST/HTTP API calls** were made.
+
+It never logs the JWT or WebSocket payloads. It only checks frames for method names, and the
+on-screen panel shows counts.
+
+Expected output:
+
+```
+PASS: websocket=ws://localhost:8080/ws methods=login,list_products frames=71/71 restCalls=0
+  1 passed
+```
+
+### What running it against a real Gateway turned up
+
+Three fixes were needed. All are in this repo:
+
+1. **Postgres driver.** SQLAlchemy 2.1 defaults `postgresql://` to `psycopg` (v3), so
+   `requirements.txt` installs `psycopg[binary]`. Before the fix, importing the module failed
+   inside the Gateway's analyser, which then reported *"Your service has not exposed any types"*.
+2. **Returned data classes must be declared in the entry module.** If `ProductData` comes from
+   `app.services.dto`, the generated npm package imports it from `@graft/pypi-app`, which the
+   Gateway doesn't publish. They're now declared in `graft/bcgx_services.py`. They're standalone
+   rather than subclasses, because a same-name subclass generates `class X extends X` in JS.
+3. **Returned objects are remote references.** The JS Graft returns proxies to the Python
+   objects, so `src/api/graft.js` reads each field with
+   `instance.getInstanceField(name).execute()` and builds plain objects for the UI.
+
+---
+
 ## Status and caveats
 
-- **Tested:** the service layer, REST wrappers and Graft entry module pass an end-to-end
-  smoke test against SQLite. It covers auth, CRUD, forecasting, and the permission lockdown
-  including self-escalation attempts. The client builds with the Graft package stubbed.
-- **Not yet tested against a running Gateway.** If Vision shows no types, or the generated
-  names differ, only `graft/bcgx_services.py` and `src/api/graft.js` need adjusting.
+- **Tested:**
+  - against a running Graftcode Gateway with the smoke test above;
+  - service layer and REST wrappers: an end-to-end test against SQLite covering auth, CRUD,
+    forecasting, and the permission lockdown, including self-escalation attempts.
+- **Per-field round trips.** Reading a returned object costs one call per field. That's
+  fine for the catalogue, but a bulk method would be cheaper for large lists.
 - **Security:** Graftcode doesn't provide TLS or auth. Use `wss://` behind TLS before
   exposing port 80 beyond localhost.
 - **Pricing model:** with elasticity −1.2, `optimize_price` always picks the lowest price in

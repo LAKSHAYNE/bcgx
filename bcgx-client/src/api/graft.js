@@ -14,16 +14,35 @@ import {
 
 GraftConfig.host = import.meta.env.VITE_GRAFT_HOST || "ws://localhost/ws";
 
-// Generated JS Grafts may camelCase property names; the UI uses the backend's snake_case.
-const toSnake = (value) => {
-  if (Array.isArray(value)) return value.map(toSnake);
-  if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value).map(([k, v]) => [k.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase()), toSnake(v)])
-    );
-  }
-  return value;
+// Data classes come back as references to objects living in the Gateway's Python
+// runtime (no JS getters), so read the fields we need and build plain objects.
+// Field names are the Python (snake_case) names, which the UI already uses.
+const FIELDS = {
+  product: [
+    "product_id", "name", "description", "cost_price", "selling_price", "category",
+    "stock_available", "units_sold", "customer_rating", "demand_forecast", "optimized_price",
+  ],
+  user: ["id", "name", "email", "created_at", "updated_at"],
+  permission: ["id", "user_id", "permission_name", "created_at"],
 };
+
+const readFields = async (obj, fields) => {
+  if (!obj?.instance) return obj; // already plain
+  const entries = await Promise.all(
+    fields.map(async (f) => [f, (await obj.instance.getInstanceField(f).execute()).getValue()])
+  );
+  return Object.fromEntries(entries);
+};
+
+const plain = (kind) => async (value) => {
+  const v = await value;
+  return Array.isArray(v)
+    ? Promise.all(v.map((o) => readFields(o, FIELDS[kind])))
+    : readFields(v, FIELDS[kind]);
+};
+const asProduct = plain("product");
+const asUser = plain("user");
+const asPermission = plain("permission");
 
 const token = () => {
   const t = localStorage.getItem("token");
@@ -37,16 +56,16 @@ export const api = {
   // Auth / users / permissions
   login: (email, password) => AuthService.login(email, password),
   isTokenValid: (t) => AuthService.isTokenValid(t),
-  signup: async (name, email, password) => toSnake(await UserService.createUser(name, email, password)),
-  addPermission: async (userId, permissionName) =>
-    toSnake(await PermissionService.addPermission(token(), Number(userId), permissionName)),
+  signup: (name, email, password) => asUser(UserService.createUser(name, email, password)),
+  addPermission: (userId, permissionName) =>
+    asPermission(PermissionService.addPermission(token(), Number(userId), permissionName)),
 
   // Products
-  listProducts: async () => toSnake(await ProductService.listProducts(token())),
-  getProduct: async (id) => toSnake(await ProductService.getProduct(token(), id)),
-  createProduct: async (p) =>
-    toSnake(
-      await ProductService.createProduct(
+  listProducts: () => asProduct(ProductService.listProducts(token())),
+  getProduct: (id) => asProduct(ProductService.getProduct(token(), id)),
+  createProduct: (p) =>
+    asProduct(
+      ProductService.createProduct(
         token(),
         p.name,
         num(p.cost_price) ?? 0,
@@ -61,7 +80,7 @@ export const api = {
       )
     ),
   deleteProduct: (id) => ProductService.deleteProduct(token(), id),
-  demandForecast: async (productNames) => toSnake(await ProductService.demandForecast(token(), productNames)),
+  demandForecast: (productNames) => asProduct(ProductService.demandForecast(token(), productNames)),
 
   // Pure pricing math (no auth)
   calculateForecast: (unitsSold, sellingPrice, stockAvailable, months = 1) =>

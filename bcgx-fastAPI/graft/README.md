@@ -154,9 +154,9 @@ Same behaviour as before. Routes now just call the services; `ServiceError`s map
   ```
 
   Log in again afterwards so the client's token carries `ADMIN`, which unlocks the Permissions page.
-- **Types.** Methods only take and return primitives and the dataclasses in
-  `app/services/dto.py`. Graftcode rejects SQLAlchemy/Decimal/datetime types (HTTP 422
-  on package generation).
-- **Not yet verified against a running Gateway.** If Vision shows no types or the
-  generated JS uses different names, adjust `graft/bcgx_services.py` /
-  `src/api/graft.js`. `toSnake` already handles camelCase property names.
+- **Types.** Methods only take and return primitives and the data classes declared in
+  `bcgx_services.py`. They mirror `app/services/dto.py`, but are declared here so that
+  they're generated into the same Graft package. Graftcode rejects SQLAlchemy, Decimal and
+  datetime types (HTTP 422 on package generation).
+- **Verified against Graftcode Gateway 1.5.2.** See "Reproducible smoke test" in the root
+  README, plus `docker-compose.yml` and `bcgx-client/e2e/`.

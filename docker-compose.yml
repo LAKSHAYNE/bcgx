@@ -1,0 +1,28 @@
+# Local end-to-end stack: Postgres + BCGX services behind Graftcode Gateway.
+#   docker compose up -d --build
+#   Graftcode Vision:  http://localhost:8080/GV     Gateway WebSocket: ws://localhost:8080/ws
+# Local-only demo credentials; never reuse them anywhere else.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: bcgx
+      POSTGRES_PASSWORD: bcgx_local_only
+      POSTGRES_DB: bcgx
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bcgx -d bcgx"]
+      interval: 2s
+      retries: 30
+
+  gateway:
+    build:
+      context: ./bcgx-fastAPI
+      dockerfile: graft/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://bcgx:bcgx_local_only@db:5432/bcgx
+      JWT_SECRET_KEY: local-demo-secret-change-me
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:80"
