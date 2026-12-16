@@ -2,8 +2,8 @@
 
     python -m app.scripts.grant_admin someone@example.com
 
-Run it from bcgx-fastAPI/ with the same .env as the app. To run it inside the Graft container:
-    docker exec bcgx_graft python -m app.scripts.grant_admin someone@example.com
+Run it from ShelfPrice-fastAPI/ with the same .env as the app. To run it inside the Graft container:
+    docker exec shelfprice_graft python -m app.scripts.grant_admin someone@example.com
 """
 import sys
 

@@ -14,7 +14,7 @@ from app.models.permission import Permission
 from app.models.product import Product
 from app.models.user import User
 
-DEMO_EMAIL = os.getenv("DEMO_EMAIL", "demo@bcgx.test")
+DEMO_EMAIL = os.getenv("DEMO_EMAIL", "demo@shelfprice.test")
 DEMO_PASSWORD = os.getenv("DEMO_PASSWORD", "demo-password-123")
 
 PRODUCTS = [

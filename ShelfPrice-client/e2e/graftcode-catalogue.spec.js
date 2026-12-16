@@ -8,7 +8,7 @@ import { test, expect } from "@playwright/test";
 
 const GATEWAY_WS = process.env.VITE_GRAFT_HOST || "ws://localhost:8080/ws";
 const GATEWAY_HTTP = GATEWAY_WS.replace(/^ws/, "http").replace(/\/ws$/, "");
-const EMAIL = process.env.DEMO_EMAIL || "demo@bcgx.test"; // local seed (app/scripts/seed_demo.py)
+const EMAIL = process.env.DEMO_EMAIL || "demo@shelfprice.test"; // local seed (app/scripts/seed_demo.py)
 const PASSWORD = process.env.DEMO_PASSWORD || "demo-password-123";
 const KNOWN_PRODUCT = "Graftcode Demo Widget";
 const RECORD = !!process.env.RECORD;
@@ -78,13 +78,13 @@ test("catalogue lookup goes React -> Graft -> Gateway -> ProductService.list_pro
   // 1. Gateway is up and exposes the module (Graftcode Vision).
   if (RECORD) {
     await page.goto(`${GATEWAY_HTTP}/GV`);
-    await caption("1/5  Graftcode Gateway is running locally (docker compose) — Vision shows the hosted bcgx-services module");
+    await caption("1/5  Graftcode Gateway is running locally (docker compose) — Vision shows the hosted shelfprice-services module");
     await panel();
     const reject = page.getByRole("button", { name: "REJECT ALL" }); // decline non-essential cookies
     if (await reject.isVisible().catch(() => false)) await reject.click();
     const vision = page.locator("body"); // the caption overlay lives outside <body>
-    await vision.locator("text=bcgx-services").nth(1).click();
-    await vision.getByText("bcgx_services", { exact: true }).nth(1).click();
+    await vision.locator("text=shelfprice-services").nth(1).click();
+    await vision.getByText("shelfprice_services", { exact: true }).nth(1).click();
     await pause(1500);
     await vision.getByText("ProductService", { exact: true }).last().click();
     const method = vision.getByText("list_products", { exact: true }).last();
@@ -92,7 +92,7 @@ test("catalogue lookup goes React -> Graft -> Gateway -> ProductService.list_pro
       el.style.outline = "3px solid #2ecc71";
       el.style.outlineOffset = "3px";
     });
-    await caption("1/5  Gateway exposes bcgx_services.ProductService — list_products(token) is the method the catalogue will call");
+    await caption("1/5  Gateway exposes shelfprice_services.ProductService — list_products(token) is the method the catalogue will call");
     await pause(4500);
   }
   const status = await page.request.get(`${GATEWAY_HTTP}/status`);

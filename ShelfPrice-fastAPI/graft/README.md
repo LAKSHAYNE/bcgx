@@ -1,4 +1,4 @@
-# BCGX over Graftcode
+# ShelfPrice over Graftcode
 
 The whole backend is now a set of plain Python service classes (`app/services/`).
 They are served two ways from the same code: FastAPI (REST) and Graftcode Gateway.
@@ -20,7 +20,7 @@ flowchart LR
 
     subgraph Gateway_container["Docker: graft/Dockerfile"]
         GG["Graftcode Gateway (gg)<br/>ws :80, Vision at /GV"]
-        ENTRY["graft/bcgx_services.py<br/>entry module, thin delegates"]
+        ENTRY["graft/shelfprice_services.py<br/>entry module, thin delegates"]
     end
 
     subgraph FastAPI_app["FastAPI: uvicorn app.main:app"]
@@ -60,7 +60,7 @@ sequenceDiagram
     participant API as src/api/graft.js
     participant PKG as Graft npm package
     participant GG as Graftcode Gateway
-    participant E as bcgx_services.ProductService
+    participant E as shelfprice_services.ProductService
     participant S as app.services.ProductService
     participant A as require_user (JWT)
     participant DB as PostgreSQL
@@ -86,12 +86,12 @@ sequenceDiagram
 
 1. **`app/services/`** holds all business logic as plain classes with static methods.
    Arguments and return values are primitives or the dataclasses in `dto.py`.
-2. **`app/routes/`** (FastAPI) and **`graft/bcgx_services.py`** (Graftcode) both just delegate
+2. **`app/routes/`** (FastAPI) and **`graft/shelfprice_services.py`** (Graftcode) both just delegate
    to those classes, so REST and Graft behave the same.
-3. **Graftcode Gateway** (`gg --modules ./bcgx-services/`) reads the entry module and serves
+3. **Graftcode Gateway** (`gg --modules ./shelfprice-services/`) reads the entry module and serves
    every public method over WebSocket and MCP. It also generates typed packages for each language.
 4. **The React client** installs the generated npm package. It reaches it through the
-   `@bcgx/graft` Vite alias, and every call goes through `src/api/graft.js`.
+   `@shelfprice/graft` Vite alias, and every call goes through `src/api/graft.js`.
 5. **Auth.** The JWT from `AuthService.login` is passed as the first argument to protected methods.
 
 | Graft class | Methods | Auth |
@@ -104,12 +104,12 @@ sequenceDiagram
 
 ## 1. Run the Gateway
 
-From `bcgx-fastAPI/` (needs `.env` with `DATABASE_URL` and `JWT_SECRET_KEY`; if
+From `ShelfPrice-fastAPI/` (needs `.env` with `DATABASE_URL` and `JWT_SECRET_KEY`; if
 Postgres is on your machine, use `host.docker.internal` instead of `localhost` in the URL):
 
 ```bash
-docker build -f graft/Dockerfile -t bcgx-graft .
-docker run -d -p 80:80 --env-file .env --name bcgx_graft bcgx-graft
+docker build -f graft/Dockerfile -t shelfprice-graft .
+docker run -d -p 80:80 --env-file .env --name shelfprice_graft shelfprice-graft
 ```
 
 Open **http://localhost/GV** (Graftcode Vision) to see every method, try them, and
@@ -118,7 +118,7 @@ copy each language's install command.
 ## 2. Connect the React client
 
 ```bash
-cd bcgx-client
+cd ShelfPrice-client
 # paste the npm install command from Vision → npm tab, e.g.
 npm install --registry https://grft.dev/<id>__free @graft/<package-name>
 cp .env.example .env.local   # set GRAFT_PACKAGE to <package-name> if it differs
@@ -126,7 +126,7 @@ npm run dev
 ```
 
 All backend calls go through `src/api/graft.js`; the pages no longer use HTTP.
-`@bcgx/graft` is a Vite alias, so the package name lives only in `.env.local`.
+`@shelfprice/graft` is a Vite alias, so the package name lives only in `.env.local`.
 
 > The free local Gateway may change its registry id on restart. A free Project Key
 > (portal.graftcode.com, then `-e GC_PROJECT_KEY=...`) gives a stable URL.
@@ -150,13 +150,13 @@ Same behaviour as before. Routes now just call the services; `ServiceError`s map
 
   ```bash
   python -m app.scripts.grant_admin you@example.com              # local
-  docker exec bcgx_graft python -m app.scripts.grant_admin you@example.com
+  docker exec shelfprice_graft python -m app.scripts.grant_admin you@example.com
   ```
 
   Log in again afterwards so the client's token carries `ADMIN`, which unlocks the Permissions page.
 - **Types.** Methods only take and return primitives and the data classes declared in
-  `bcgx_services.py`. They mirror `app/services/dto.py`, but are declared here so that
+  `shelfprice_services.py`. They mirror `app/services/dto.py`, but are declared here so that
   they're generated into the same Graft package. Graftcode rejects SQLAlchemy, Decimal and
   datetime types (HTTP 422 on package generation).
 - **Verified against Graftcode Gateway 1.5.2.** See "Reproducible smoke test" in the root
-  README, plus `docker-compose.yml` and `bcgx-client/e2e/`.
+  README, plus `docker-compose.yml` and `ShelfPrice-client/e2e/`.

@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         // Generated Graftcode package (install command comes from Graftcode Vision).
-        '@bcgx/graft': env.GRAFT_PACKAGE || '@graft/pypi-bcgx-services',
+        '@shelfprice/graft': env.GRAFT_PACKAGE || '@graft/pypi-shelfprice-services',
       },
     },
   }
