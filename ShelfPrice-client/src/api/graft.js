@@ -1,6 +1,6 @@
 // The one place the client talks to the backend. Every call goes over Graftcode.
 //
-// "@bcgx/graft" is a Vite alias (vite.config.js) for the generated Graft package
+// "@shelfprice/graft" is a Vite alias (vite.config.js) for the generated Graft package
 // installed from Graftcode Vision. Set GRAFT_PACKAGE in .env.local if Vision
 // gives it a different name.
 import {
@@ -10,7 +10,7 @@ import {
   PermissionService,
   ProductService,
   PricingEngine,
-} from "@bcgx/graft";
+} from "@shelfprice/graft";
 
 GraftConfig.host = import.meta.env.VITE_GRAFT_HOST || "ws://localhost/ws";
 

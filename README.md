@@ -53,7 +53,7 @@ flowchart LR
 
     subgraph Gateway_container["Docker: ShelfPrice-fastAPI/graft/Dockerfile"]
         GG["Graftcode Gateway (gg)<br/>ws :80, Vision at /GV"]
-        ENTRY["graft/ShelfPrice_services.py<br/>entry module, thin delegates"]
+        ENTRY["graft/shelfprice_services.py<br/>entry module, thin delegates"]
     end
 
     subgraph FastAPI_app["FastAPI: uvicorn app.main:app"]
@@ -93,7 +93,7 @@ sequenceDiagram
     participant API as src/api/graft.js
     participant PKG as Graft npm package
     participant GG as Graftcode Gateway
-    participant E as ShelfPrice_services.ProductService
+    participant E as shelfprice_services.ProductService
     participant S as app.services.ProductService
     participant A as require_user (JWT)
     participant DB as PostgreSQL
@@ -119,11 +119,11 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    A["app/services/*.py"] --> B["graft/ShelfPrice_services.py"]
-    B --> C["gg --modules ./ShelfPrice-services/<br/>analyses public classes"]
+    A["app/services/*.py"] --> B["graft/shelfprice_services.py"]
+    B --> C["gg --modules ./shelfprice-services/<br/>analyses public classes"]
     C --> D["Graftcode Vision /GV<br/>generated packages per language"]
     D -- "npm install --registry grft.dev/..." --> E["ShelfPrice-client/node_modules/@graft/..."]
-    E -- "Vite alias @ShelfPrice/graft" --> F["src/api/graft.js"]
+    E -- "Vite alias @shelfprice/graft" --> F["src/api/graft.js"]
 ```
 
 ---
@@ -156,13 +156,13 @@ Routes just call the services. `app/main.py` registers one exception handler tha
 
 ### 3. Added a Graftcode entry module (`ShelfPrice-fastAPI/graft/`)
 
-- **`ShelfPrice_services.py`** declares `AuthService`, `UserService`, `PermissionService`,
+- **`shelfprice_services.py`** declares `AuthService`, `UserService`, `PermissionService`,
   `ProductService` and `PricingEngine` with typed signatures, each delegating to
   `app/services`. Declaring them here, rather than re-exporting, makes sure the Gateway's
   analyser sees them as members of this module.
-- **`pyproject.toml`** names the module `ShelfPrice-services`. This becomes the Graft package name.
+- **`pyproject.toml`** names the module `shelfprice-services`. This becomes the Graft package name.
 - **`Dockerfile`** installs `requirements.txt` and the Gateway (`gg`), copies `app/` and the entry
-  module, then runs `gg --modules ./ShelfPrice-services/` on port 80.
+  module, then runs `gg --modules ./shelfprice-services/` on port 80.
 
 ### 4. Put auth into the method signatures
 
@@ -178,7 +178,7 @@ over REST or Graft.
   `GraftConfig.host` from `VITE_GRAFT_HOST`, reads the token from `localStorage`, and wraps
   every Graft call. `toSnake()` converts camelCase properties from the generated JS
   package back to the `snake_case` the UI already uses.
-- **`vite.config.js`** aliases `@ShelfPrice/graft` to the generated package name (`GRAFT_PACKAGE`
+- **`vite.config.js`** aliases `@shelfprice/graft` to the generated package name (`GRAFT_PACKAGE`
   env), so the name lives in one place.
 - The login, signup, permissions, product list, add-product and forecast screens all call
   `api.*`. `axios` and every hard-coded URL were removed.
@@ -207,8 +207,8 @@ Gateway on port 8080. Then follow the smoke test below.
 in the URL.
 
 ```bash
-docker build -f graft/Dockerfile -t ShelfPrice-graft .
-docker run -d -p 80:80 --env-file .env --name ShelfPrice_graft ShelfPrice-graft
+docker build -f graft/Dockerfile -t shelfprice-graft .
+docker run -d -p 80:80 --env-file .env --name shelfprice_graft shelfprice-graft
 ```
 
 Open **http://localhost/GV** to browse the methods and copy the npm install command.
@@ -216,7 +216,7 @@ Open **http://localhost/GV** to browse the methods and copy the npm install comm
 **2. First admin.** After signing up a user:
 
 ```bash
-docker exec ShelfPrice_graft python -m app.scripts.grant_admin you@example.com
+docker exec shelfprice_graft python -m app.scripts.grant_admin you@example.com
 ```
 
 **3. Client.** From `ShelfPrice-client/`:
@@ -248,8 +248,8 @@ docker compose exec gateway python -m app.scripts.seed_demo     # local test acc
 # 2. Client + generated Graft (the registry id changes on every Gateway restart; copy it from the logs)
 cd ShelfPrice-client
 npm ci
-npm install --no-save --registry "$(docker compose logs gateway | grep -aoE 'https://grft.dev/[0-9a-f-]+__free' | tail -1)" @graft/pypi-ShelfPrice-services@1.0.0
-printf 'VITE_GRAFT_HOST=ws://localhost:8080/ws\nGRAFT_PACKAGE=@graft/pypi-ShelfPrice-services\n' > .env.local
+npm install --no-save --registry "$(docker compose logs gateway | grep -aoE 'https://grft.dev/[0-9a-f-]+__free' | tail -1)" @graft/pypi-shelfprice-services@1.0.0
+printf 'VITE_GRAFT_HOST=ws://localhost:8080/ws\nGRAFT_PACKAGE=@graft/pypi-shelfprice-services\n' > .env.local
 
 # 3. Run the test (uses local Google Chrome; PW_CHANNEL=chromium to use Playwright's build)
 npm run test:e2e                         # assertions only
@@ -283,7 +283,7 @@ Three fixes were needed. All are in this repo:
    inside the Gateway's analyser, which then reported *"Your service has not exposed any types"*.
 2. **Returned data classes must be declared in the entry module.** If `ProductData` comes from
    `app.services.dto`, the generated npm package imports it from `@graft/pypi-app`, which the
-   Gateway doesn't publish. They're now declared in `graft/ShelfPrice_services.py`. They're standalone
+   Gateway doesn't publish. They're now declared in `graft/shelfprice_services.py`. They're standalone
    rather than subclasses, because a same-name subclass generates `class X extends X` in JS.
 3. **Returned objects are remote references.** The JS Graft returns proxies to the Python
    objects, so `src/api/graft.js` reads each field with

@@ -1,4 +1,4 @@
-"""Business logic shared by FastAPI (app/routes) and Graftcode (graft/bcgx_services.py)."""
+"""Business logic shared by FastAPI (app/routes) and Graftcode (graft/shelfprice_services.py)."""
 from app.services.auth_service import AuthService
 from app.services.permission_service import PermissionService
 from app.services.pricing import PricingEngine

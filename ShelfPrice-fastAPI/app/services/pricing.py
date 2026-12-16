@@ -1,6 +1,6 @@
 """Pricing engine: demand forecast + price optimisation (pure math, no DB).
 
-Exposed over Graftcode via graft/bcgx_services.py.
+Exposed over Graftcode via graft/shelfprice_services.py.
 """
 
 

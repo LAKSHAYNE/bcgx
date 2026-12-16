@@ -1,4 +1,3 @@
-import logo from "../assets/logo.png";
 import Card from "../components/Card";
 import { FaCubes, FaUsers, FaUserShield } from "react-icons/fa"; // Added FaUserShield for admin card
 import { useAuth } from "../context/AuthContext"; // Access user from context
@@ -14,7 +13,7 @@ export default function Home() {
       <div onClick={()=>{localStorage.clear("token");navigate('/')}} className="cursor-pointer flex items-center text-left w-full justify-left">
         <h1 className=" text-white font-bold">Logout</h1>
       </div>
-      <img src={logo} alt="Logo" className="w-28 mt-8" />
+      <p className="text-primary text-3xl font-extrabold tracking-tight mt-8">ShelfPrice</p>
       <h1 className="text-white text-4xl font-bold mt-6">
         Price Optimization Tool
       </h1>
