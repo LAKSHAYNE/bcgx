@@ -1,6 +1,10 @@
-# Local end-to-end stack: Postgres + ShelfPrice services behind Graftcode Gateway.
+# Local end-to-end stack: Postgres + ClickHouse + ShelfPrice services behind Graftcode Gateway.
 #   docker compose up -d --build
+#   docker compose exec gateway python -m app.scripts.seed_demo
+#   docker compose exec gateway python -m app.scripts.load_clickhouse --rows 10000000
 #   Graftcode Vision:  http://localhost:8080/GV     Gateway WebSocket: ws://localhost:8080/ws
+# Prompt dashboards call Claude: put ANTHROPIC_API_KEY in a .env file next to this one
+# (gitignored) or export it before `docker compose up`.
 # Local-only demo credentials; never reuse them anywhere else.
 services:
   db:
@@ -14,6 +18,23 @@ services:
       interval: 2s
       retries: 30
 
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    environment:
+      CLICKHOUSE_WRITER_PASSWORD: writer_local_only
+      CLICKHOUSE_READER_PASSWORD: reader_local_only
+    volumes:
+      - ./clickhouse/users.d/shelfprice.xml:/etc/clickhouse-server/users.d/shelfprice.xml:ro
+      - clickhouse-data:/var/lib/clickhouse
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    ports:
+      - "127.0.0.1:8123:8123"   # HTTP interface, for local debugging only
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8123/ping || exit 1"]
+      interval: 2s
+      retries: 30
+
   gateway:
     build:
       context: ./ShelfPrice-fastAPI
@@ -21,8 +42,17 @@ services:
     environment:
       DATABASE_URL: postgresql://shelfprice:shelfprice_local_only@db:5432/shelfprice
       JWT_SECRET_KEY: local-demo-secret-change-me
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_WRITER_PASSWORD: writer_local_only
+      CLICKHOUSE_READER_PASSWORD: reader_local_only
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     depends_on:
       db:
         condition: service_healthy
+      clickhouse:
+        condition: service_healthy
     ports:
       - "8080:80"
+
+volumes:
+  clickhouse-data:

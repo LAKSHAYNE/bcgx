@@ -2,4 +2,4 @@
 name = "shelfprice-services"
 version = "1.0.0"
 requires-python = ">=3.10"
-description = "ShelfPrice backend services (auth, users, permissions, products, pricing) exposed via Graftcode"
+description = "ShelfPrice backend services (auth, users, permissions, products, pricing, analytics, dashboards) exposed via Graftcode"

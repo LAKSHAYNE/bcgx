@@ -1,5 +1,5 @@
 import Card from "../components/Card";
-import { FaCubes, FaUsers, FaUserShield } from "react-icons/fa"; // Added FaUserShield for admin card
+import { FaCubes, FaUsers, FaUserShield, FaChartBar } from "react-icons/fa"; // Added FaUserShield for admin card
 import { useAuth } from "../context/AuthContext"; // Access user from context
 import { Link } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
@@ -26,6 +26,14 @@ export default function Home() {
             icon={<FaCubes />}
             title="Create and Manage Product & Pricing Optimization"
             description="Lorem ipsum dolor sit amet, c labore et dolore magna"
+          />
+        </Link>
+
+        <Link to="/analytics">
+          <Card
+            icon={<FaChartBar />}
+            title="Analytics Dashboards"
+            description="Ask a question about sales, pricing or demand and get a dashboard built on the full sales history. Save it or share it with your team."
           />
         </Link>
 

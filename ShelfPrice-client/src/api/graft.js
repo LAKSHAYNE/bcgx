@@ -10,6 +10,8 @@ import {
   PermissionService,
   ProductService,
   PricingEngine,
+  AnalyticsService,
+  DashboardService,
 } from "@shelfprice/graft";
 
 GraftConfig.host = import.meta.env.VITE_GRAFT_HOST || "ws://localhost/ws";
@@ -24,6 +26,10 @@ const FIELDS = {
   ],
   user: ["id", "name", "email", "created_at", "updated_at"],
   permission: ["id", "user_id", "permission_name", "created_at"],
+  dashboard: [
+    "id", "title", "prompt", "owner_id", "owner_name", "is_owner", "shared",
+    "widget_count", "created_at", "updated_at",
+  ],
 };
 
 const readFields = async (obj, fields) => {
@@ -43,6 +49,9 @@ const plain = (kind) => async (value) => {
 const asProduct = plain("product");
 const asUser = plain("user");
 const asPermission = plain("permission");
+const asDashboard = plain("dashboard");
+// Analytics methods return one JSON string (widgets with their rows) per call.
+const json = async (value) => JSON.parse(await value);
 
 const token = () => {
   const t = localStorage.getItem("token");
@@ -81,6 +90,23 @@ export const api = {
     ),
   deleteProduct: (id) => ProductService.deleteProduct(token(), id),
   demandForecast: (productNames) => asProduct(ProductService.demandForecast(token(), productNames)),
+
+  // Analytics (ClickHouse) and prompt dashboards
+  dataOverview: () => json(AnalyticsService.dataOverview(token())),
+  generateDashboard: (prompt) => json(AnalyticsService.generateDashboard(token(), prompt)),
+  refineDashboard: (spec, instruction) =>
+    json(AnalyticsService.refineDashboard(token(), JSON.stringify(spec), instruction)),
+  runDashboard: (spec) => json(AnalyticsService.runDashboard(token(), JSON.stringify(spec))),
+  runQuery: (sql) => json(AnalyticsService.runQuery(token(), sql)),
+
+  listDashboards: () => asDashboard(DashboardService.listDashboards(token())),
+  openDashboard: (id) => json(DashboardService.openDashboard(token(), Number(id))),
+  saveDashboard: (title, prompt, spec, shared = false) =>
+    asDashboard(DashboardService.saveDashboard(token(), title, prompt, JSON.stringify(spec), shared)),
+  updateDashboard: (id, title, spec) =>
+    asDashboard(DashboardService.updateDashboard(token(), Number(id), title, spec ? JSON.stringify(spec) : null)),
+  setDashboardShared: (id, shared) => asDashboard(DashboardService.setShared(token(), Number(id), shared)),
+  deleteDashboard: (id) => DashboardService.deleteDashboard(token(), Number(id)),
 
   // Pure pricing math (no auth)
   calculateForecast: (unitsSold, sellingPrice, stockAvailable, months = 1) =>

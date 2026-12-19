@@ -1,8 +1,11 @@
 # ShelfPrice: product pricing on Graftcode
 
 ShelfPrice is a product management and pricing app: products, demand forecasting and price
-optimisation, with login and admin permissions. It has a **React** client and a
-**Python (FastAPI + SQLAlchemy)** backend.
+optimisation, with login and admin permissions. It also has **prompt-built analytics
+dashboards** over millions of sales rows in **ClickHouse**: describe an analysis in plain
+English, get KPIs, charts and tables, then save the dashboard or share it
+(see [Analytics](#analytics-prompt-dashboards-on-clickhouse)). It has a **React** client and a
+**Python (FastAPI + SQLAlchemy)** backend, with Postgres for app data and ClickHouse for analytics.
 
 This repo is mainly about **how we integrated [Graftcode](https://graftcode.com/)**, so the
 client calls backend methods directly instead of going through hand-written REST endpoints.
@@ -11,6 +14,8 @@ client calls backend methods directly instead of going through hand-written REST
 |---|---|
 | [`ShelfPrice-fastAPI/`](ShelfPrice-fastAPI/) | Python backend: shared service layer, FastAPI wrappers, Graftcode entry module and Gateway Dockerfile |
 | [`ShelfPrice-client/`](ShelfPrice-client/) | React + Vite client that calls the backend only through the generated Graft package |
+| [`clickhouse/`](clickhouse/) | ClickHouse users for the local stack (read-only reader for generated SQL, writer for the loader) |
+| [`docker-compose.yml`](docker-compose.yml) | Postgres + ClickHouse + Graftcode Gateway |
 
 ---
 
@@ -192,14 +197,63 @@ over REST or Graft.
 | `PermissionService` | `add_permission(token, user_id, permission_name)` | `ADMIN` |
 | `ProductService` | `list_products`, `get_product`, `create_product`, `update_product`, `delete_product`, `demand_forecast` | JWT |
 | `PricingEngine` | `calculate_forecast`, `optimize_price` | none (pure math) |
+| `AnalyticsService` | `generate_dashboard(token, prompt)`, `refine_dashboard`, `run_dashboard`, `run_query`, `data_overview` (JSON results) | JWT |
+| `DashboardService` | `save_dashboard`, `update_dashboard`, `list_dashboards`, `open_dashboard`, `set_shared`, `delete_dashboard` | JWT; owner-only changes |
 
 JS callers use camelCase (`demandForecast`), Python callers use snake_case, .NET callers use PascalCase.
 
 ---
 
+## Analytics: prompt dashboards on ClickHouse
+
+Sales history lives in **ClickHouse** (`sales`, one row per order line, and `products`). A user types
+what they want to analyse ("monthly revenue and margin for the last 2 years, split by channel"), and
+gets a dashboard of KPIs, charts and tables. They can refine it with follow-up prompts, save it, and
+share it with everyone or keep it private.
+
+```mermaid
+flowchart LR
+    U["Analytics page<br/>(React)"] -- "AnalyticsService.generateDashboard(token, prompt)<br/>over Graftcode" --> S["AnalyticsService<br/>(Python)"]
+    S -- "schema + prompt" --> C["Claude<br/>(structured output: widgets + SQL)"]
+    C -- "plan" --> S
+    S -- "SQL guard, then<br/>read-only user" --> CH[("ClickHouse<br/>10M+ sales rows")]
+    CH -- "rows" --> S
+    S -. "failed queries: errors go<br/>back to Claude once" .-> C
+    S -- "plan + data (JSON)" --> U
+    U -- "DashboardService.saveDashboard" --> PG[("Postgres<br/>dashboards: plan only")]
+```
+
+- **Claude only plans.** It returns titles, chart types and one ClickHouse `SELECT` per widget
+  (`app/analytics/planner.py`, `claude-opus-5-5` with a JSON schema). The server runs the SQL. If a
+  query fails, the error goes back to Claude once for a corrected plan.
+- **Generated SQL can't change anything.** `app/analytics/sql_guard.py` allows only a single
+  `SELECT` over `sales`/`products`. It blocks table functions, `system.*` and `SETTINGS`, and caps
+  results at 5,000 rows. Behind it, the queries run as the ClickHouse user `shelfprice_reader`
+  (`clickhouse/users.d/shelfprice.xml`). That user is read-only and has SELECT on `shelfprice.*`
+  only. It has a 20 s, 2 GB and 50k-row cap, set as constraints so a query can't raise them.
+- **Saved dashboards store the plan, not the data.** Opening one re-runs its queries, so numbers
+  stay current. They are private by default. The owner can share a dashboard with every
+  signed-in user, and only the owner can change or delete it.
+- **Data.** `app/scripts/load_clickhouse.py` generates the sales inside ClickHouse from
+  `numbers()`. That is about 10M rows in 10 s, covering 3 years and ~250 products. Prices drift,
+  demand responds to price (per-category elasticity) and promotions, Q4 is seasonal, and the
+  business grows over time. The product catalogue from Postgres is included.
+
+```bash
+docker compose up -d --build                    # Postgres + ClickHouse + Gateway
+docker compose exec gateway python -m app.scripts.seed_demo
+docker compose exec gateway python -m app.scripts.load_clickhouse --rows 10000000   # --reset to start over
+```
+
+Prompt dashboards need a Claude API key in the Gateway. Put `ANTHROPIC_API_KEY=...` in a `.env`
+file next to `docker-compose.yml`; it is gitignored. Without a key, everything except
+generate/refine still works, including opening and re-running saved dashboards.
+
+---
+
 ## Running it
 
-**Quickest:** run `docker compose up -d --build` from the repo root. It starts Postgres and the
+**Quickest:** run `docker compose up -d --build` from the repo root. It starts Postgres, ClickHouse and the
 Gateway on port 8080. Then follow the smoke test below.
 
 **1. Backend services behind the Gateway (manual).** From `ShelfPrice-fastAPI/`, with a `.env` containing

@@ -4,6 +4,7 @@ Only primitive fields (str/int/float/None). Graftcode rejects framework types
 (SQLAlchemy rows, Decimal, datetime) when it generates Graft packages, so
 numbers are floats and timestamps are ISO-8601 strings.
 """
+import json
 from dataclasses import dataclass, asdict
 from typing import Optional
 
@@ -72,4 +73,27 @@ class PermissionData:
         return PermissionData(p.id, p.user_id, p.permission_name, _iso(p.created_at))
 
 
-__all__ = ["ProductData", "UserData", "PermissionData", "asdict"]
+
+
+@dataclass
+class DashboardData:
+    id: int
+    title: str
+    prompt: str
+    owner_id: int
+    owner_name: str
+    is_owner: bool
+    shared: bool
+    widget_count: int
+    created_at: Optional[str]
+    updated_at: Optional[str]
+
+    @staticmethod
+    def from_row(d, owner_name: str, is_owner: bool) -> "DashboardData":
+        return DashboardData(
+            d.id, d.title, d.prompt, d.owner_id, owner_name, is_owner, bool(d.shared),
+            len(json.loads(d.spec).get("widgets", [])), _iso(d.created_at), _iso(d.updated_at),
+        )
+
+
+__all__ = ["ProductData", "UserData", "PermissionData", "DashboardData", "asdict"]

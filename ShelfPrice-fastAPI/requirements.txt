@@ -7,3 +7,5 @@ python-jose[cryptography]
 passlib[bcrypt]
 bcrypt<4.1
 email-validator
+clickhouse-connect
+anthropic>=2.23

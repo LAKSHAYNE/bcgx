@@ -10,6 +10,7 @@ import os
 from app.config import settings  # noqa: F401  (loads .env)
 from app.core.security import hash_password
 from app.database import Base, SessionLocal, engine
+from app.models.dashboard import Dashboard  # noqa: F401  (create_all makes its table)
 from app.models.permission import Permission
 from app.models.product import Product
 from app.models.user import User

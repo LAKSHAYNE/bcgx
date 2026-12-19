@@ -1,0 +1,48 @@
+<!--
+  ShelfPrice ClickHouse users (local stack). Passwords come from the container env.
+  shelfprice_reader runs every prompt-generated query: SELECT on shelfprice.* only,
+  readonly, and capped so one bad query can't hog the server. The caps are
+  constraints, so a query can't raise them with SETTINGS.
+-->
+<clickhouse>
+  <profiles>
+    <analytics_reader>
+      <readonly>2</readonly>
+      <max_execution_time>20</max_execution_time>
+      <max_result_rows>50000</max_result_rows>
+      <result_overflow_mode>throw</result_overflow_mode>
+      <max_memory_usage>2000000000</max_memory_usage>
+      <max_rows_to_read>2000000000</max_rows_to_read>
+      <constraints>
+        <readonly><const/></readonly>
+        <max_execution_time><max>20</max></max_execution_time>
+        <max_result_rows><max>50000</max></max_result_rows>
+        <max_memory_usage><max>2000000000</max></max_memory_usage>
+        <max_rows_to_read><max>2000000000</max></max_rows_to_read>
+      </constraints>
+    </analytics_reader>
+  </profiles>
+
+  <users>
+    <shelfprice_writer>
+      <password from_env="CLICKHOUSE_WRITER_PASSWORD"/>
+      <networks><ip>::/0</ip></networks>
+      <profile>default</profile>
+      <quota>default</quota>
+      <grants>
+        <query>GRANT CREATE DATABASE ON shelfprice.*</query>
+        <query>GRANT ALL ON shelfprice.*</query>
+      </grants>
+    </shelfprice_writer>
+
+    <shelfprice_reader>
+      <password from_env="CLICKHOUSE_READER_PASSWORD"/>
+      <networks><ip>::/0</ip></networks>
+      <profile>analytics_reader</profile>
+      <quota>default</quota>
+      <grants>
+        <query>GRANT SELECT ON shelfprice.*</query>
+      </grants>
+    </shelfprice_reader>
+  </users>
+</clickhouse>

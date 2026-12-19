@@ -7,6 +7,7 @@ import Home from './pages/Home';
 import ProtectedRoute from './components/ProtectedRoute';
 import PermissionsPage from './pages/PermissionsPage';
 import CreateManageProduct from './pages/CreateManageProduct';
+import AnalyticsPage from './pages/AnalyticsPage';
 function App() {
   const [count, setCount] = useState(0)
 
@@ -36,6 +37,14 @@ function App() {
           element={
             <ProtectedRoute requireAdmin={true}>
               <CreateManageProduct />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/analytics"
+          element={
+            <ProtectedRoute>
+              <AnalyticsPage />
             </ProtectedRoute>
           }
         />

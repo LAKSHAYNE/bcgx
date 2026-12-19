@@ -17,7 +17,9 @@ from typing import List, Optional
 # Make the FastAPI `app` package importable when the Gateway loads this file.
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+from app.services.analytics_service import AnalyticsService as _Analytics  # noqa: E402
 from app.services.auth_service import AuthService as _Auth  # noqa: E402
+from app.services.dashboard_service import DashboardService as _Dash  # noqa: E402
 from app.services.permission_service import PermissionService as _Perm  # noqa: E402
 from app.services.pricing import PricingEngine as _Pricing  # noqa: E402
 from app.services.product_service import ProductService as _Product  # noqa: E402
@@ -56,6 +58,20 @@ class PermissionData:
     user_id: int
     permission_name: str
     created_at: Optional[str]
+
+
+@dataclass
+class DashboardData:
+    id: int
+    title: str
+    prompt: str
+    owner_id: int
+    owner_name: str
+    is_owner: bool
+    shared: bool
+    widget_count: int
+    created_at: Optional[str]
+    updated_at: Optional[str]
 
 
 def _as(cls, obj):
@@ -167,3 +183,60 @@ class PricingEngine:
         search_range: float = 0.2,
     ) -> float:
         return _Pricing.optimize_price(demand_forecast, current_price, elasticity, search_range)
+
+
+class AnalyticsService:
+    """Prompt -> dashboard over the ClickHouse sales history. Results are JSON strings:
+    {title, summary, widgets: [{title, chart, sql, x, series, format, width, note,
+    columns, rows, error}]}."""
+
+    @staticmethod
+    def generate_dashboard(token: str, prompt: str) -> str:
+        return _Analytics.generate_dashboard(token, prompt)
+
+    @staticmethod
+    def refine_dashboard(token: str, spec_json: str, instruction: str) -> str:
+        return _Analytics.refine_dashboard(token, spec_json, instruction)
+
+    @staticmethod
+    def run_dashboard(token: str, spec_json: str) -> str:
+        return _Analytics.run_dashboard(token, spec_json)
+
+    @staticmethod
+    def run_query(token: str, sql: str) -> str:
+        """One read-only SELECT over the `sales` and `products` tables."""
+        return _Analytics.run_query(token, sql)
+
+    @staticmethod
+    def data_overview(token: str) -> str:
+        return _Analytics.data_overview(token)
+
+
+class DashboardService:
+    """Saved dashboards: private to the owner unless shared with every signed-in user."""
+
+    @staticmethod
+    def save_dashboard(token: str, title: str, prompt: str, spec_json: str, shared: bool = False) -> DashboardData:
+        return _as(DashboardData, _Dash.save_dashboard(token, title, prompt, spec_json, shared))
+
+    @staticmethod
+    def update_dashboard(token: str, dashboard_id: int, title: Optional[str] = None,
+                         spec_json: Optional[str] = None) -> DashboardData:
+        return _as(DashboardData, _Dash.update_dashboard(token, dashboard_id, title, spec_json))
+
+    @staticmethod
+    def list_dashboards(token: str) -> List[DashboardData]:
+        return [_as(DashboardData, d) for d in _Dash.list_dashboards(token)]
+
+    @staticmethod
+    def open_dashboard(token: str, dashboard_id: int) -> str:
+        """Saved plan with fresh data, as JSON."""
+        return _Dash.open_dashboard(token, dashboard_id)
+
+    @staticmethod
+    def set_shared(token: str, dashboard_id: int, shared: bool) -> DashboardData:
+        return _as(DashboardData, _Dash.set_shared(token, dashboard_id, shared))
+
+    @staticmethod
+    def delete_dashboard(token: str, dashboard_id: int) -> bool:
+        return _Dash.delete_dashboard(token, dashboard_id)
